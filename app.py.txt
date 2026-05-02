@@ -1,0 +1,114 @@
+from flask import Flask, render_template_string, request, jsonify, session
+import random
+
+app = Flask(__name__)
+app.secret_key = 'secret'
+
+USERS = {}
+PENDING = {}
+
+PRODUCTS = {
+    'home': [
+        {'id': 1, 'name': 'МАГНИЙ В. ФОРТЕ', 'sub': 'Магний + B6', 'dosage': '60 таб.', 'price': 389, 'oldPrice': 520, 'label': 'ТОВАР ДНЯ', 'image': 'https://12bb6ecf-bda5-4c99-816b-12bda79f6bd9.selcdn.net/upload/Photo_Tovar/34185203_2_1738841389.jpeg'},
+        {'id': 2, 'name': 'НУРОФЕН', 'sub': 'ЭКСПРЕСС ФОРТЕ', 'dosage': '30 капс.', 'price': 499, 'oldPrice': 650, 'label': 'ТОВАР ДНЯ', 'image': 'https://dialog.ru/upload/iblock/ae1/ae1c51cb52cc0f754b8c4c07df542de0.jpg'},
+        {'id': 3, 'name': 'ФОСФАЛЮГЕЛЬ', 'sub': 'суспензия', 'dosage': '180 мл', 'price': 420, 'oldPrice': 560, 'label': 'ТОВАР ДНЯ', 'image': 'https://12bb6ecf-bda5-4c99-816b-12bda79f6bd9.selcdn.net/upload/Photo_Tovar/2499900_3_1767948652.jpeg'},
+        {'id': 4, 'name': 'АСЕПТА', 'sub': 'бальзам для дёсен', 'dosage': '50 мл', 'price': 380, 'oldPrice': 490, 'label': 'ТОВАР ДНЯ', 'image': 'https://goods-photos.static1-sima-land.com/items/2819937/0/1600.jpg?v=1713445332'},
+        {'id': 5, 'name': 'ИСМИГЕН', 'sub': 'комплексный', 'dosage': '30 таб.', 'price': 1120, 'oldPrice': 1390, 'label': 'ТОВАР ДНЯ', 'image': 'https://api.aloea.ru/upload/items/img/ismigen-tab-podyazychnye-7mg-N-51180.jpg?v=1732804045'}
+    ],
+    'allergy': [
+        {'id': 101, 'name': 'ЛЕВОЦЕТИРИЗИН', 'sub': 'таблетки', 'dosage': '5 мг 30 шт', 'price': 289, 'oldPrice': 380, 'label': 'АЛЛЕРГИЯ', 'image': 'https://farma-tula.ru/wa-data/public/shop/products/99/42/24299/images/540493/540493.750x0.jpg'},
+        {'id': 102, 'name': 'ЛОРАТАДИН', 'sub': 'таблетки', 'dosage': '10 мг 30 шт', 'price': 120, 'oldPrice': 180, 'label': 'АЛЛЕРГИЯ', 'image': 'https://sklad-zdorovo.ru/images/goods/655073264.jpg'},
+        {'id': 103, 'name': 'ФРИНОЗОЛ', 'sub': 'спрей', 'dosage': '15 мл', 'price': 210, 'oldPrice': 290, 'label': 'АЛЛЕРГИЯ', 'image': 'https://img.vkusvill.ru/pim/images/site_LargeWebP/365ae1f3-8de7-485a-83a0-1e72d8b5ea87.webp'},
+        {'id': 104, 'name': 'ЦЕТИРИЗИН', 'sub': 'таблетки', 'dosage': '10 мг 30 шт', 'price': 159, 'oldPrice': 220, 'label': 'АЛЛЕРГИЯ', 'image': 'https://static.zdravcity.ru/upload/iblock/dfc/photo_es_B0BA02D4-4CB9-C6CD-1E05-3E30A030A9D1.jpg'},
+        {'id': 105, 'name': 'ДЕЗЛОРАТАДИН', 'sub': 'таблетки', 'dosage': '5 мг 10 шт', 'price': 199, 'oldPrice': 270, 'label': 'АЛЛЕРГИЯ', 'image': 'https://images.apteka.ru/medium_168a3992-a18a-4466-aba1-aaffe86099db.png'}
+    ],
+    'vitamins': [
+        {'id': 201, 'name': 'МАГНИЙ ХЕЛАТ', 'sub': 'Эвалар', 'dosage': '1,4 г 120 шт', 'price': 890, 'oldPrice': 1100, 'label': 'ВИТАМИНЫ', 'image': 'https://pcdn.goldapple.ru/p/p/19000288506/imgmain.jpg'},
+        {'id': 202, 'name': 'ЭСТРОВЭЛ', 'sub': 'капсулы', 'dosage': '520 мг 30 шт', 'price': 750, 'oldPrice': 920, 'label': 'ВИТАМИНЫ', 'image': 'https://avatars.mds.yandex.net/get-mpic/5235101/img_id2819866268176147439.jpeg/orig'},
+        {'id': 203, 'name': 'VITAMIN D3', 'sub': '2000 IU', 'dosage': '250 мг 100 шт', 'price': 650, 'oldPrice': 820, 'label': 'ВИТАМИНЫ', 'image': 'https://images.av.ru/av.ru/product/hff/h45/9519604563998.jpg'},
+        {'id': 204, 'name': 'ДОППЕЛЬГЕРЦ', 'sub': 'Магния цитрат', 'dosage': '6 г 40 шт', 'price': 580, 'oldPrice': 710, 'label': 'ВИТАМИНЫ', 'image': 'https://aptstore.ru/upload/iblock/ef3/doppelgerts-aktiv-magniya-tsitrat-sashe-400mg-40_detail_78938.png'},
+        {'id': 205, 'name': 'КСЕФОМИЕЛИН', 'sub': 'таблетки', 'dosage': '1000 мг 30 шт', 'price': 1290, 'oldPrice': 1590, 'label': 'ВИТАМИНЫ', 'image': 'https://avatars.mds.yandex.net/i?id=a8b18edbf6a241d82bf06130406f5536_l-4918066-images-thumbs&n=13'}
+    ],
+    'backpain': [
+        {'id': 301, 'name': 'НЕЙРОУРИДИН Н', 'sub': 'капсулы', 'dosage': '765 мг 20 шт', 'price': 1890, 'oldPrice': 2300, 'label': 'БОЛЬ В СПИНЕ', 'image': 'https://ir.ozone.ru/s3/multimedia-1-7/6937098199.jpg'},
+        {'id': 302, 'name': 'ВОЛЬТАРЕН', 'sub': 'Эмульгель', 'dosage': '2% 150 г', 'price': 890, 'oldPrice': 1100, 'label': 'БОЛЬ В СПИНЕ', 'image': 'https://static.vitaexpress.ru/public/images/webp_large/174907.webp'},
+        {'id': 303, 'name': 'ДИКЛОФЕНАК', 'sub': 'Реневал', 'dosage': '50 мг 20 шт', 'price': 120, 'oldPrice': 180, 'label': 'БОЛЬ В СПИНЕ', 'image': 'https://cdn.rigla.ru/media/catalog/product/1/1/116702-b-7-1-6-b716abe7752d7d7479985deb2bed7d311f19bbd4_116702.jpg'},
+        {'id': 304, 'name': 'ОРТОФЕН', 'sub': 'мазь', 'dosage': '2% 50 г', 'price': 85, 'oldPrice': 130, 'label': 'БОЛЬ В СПИНЕ', 'image': 'https://zdesapteka.ru/upload/iblock/34c/34ca3e3b109b6348acd4fccacf172972.jpg'}
+    ]
+}
+
+with open('index.html', 'r', encoding='utf-8') as f:
+    HTML_TEMPLATE = f.read()
+
+@app.route('/register', methods=['POST'])
+def register():
+    data = request.get_json()
+    email = data['email']
+    if email in USERS:
+        return jsonify({'status': 'error', 'message': 'Уже существует'})
+    code = str(random.randint(1000, 9999))
+    PENDING[email] = {'name': data['name'], 'password': data['password'], 'code': code}
+    return jsonify({'status': 'ok', 'code': code})
+
+@app.route('/login', methods=['POST'])
+def login():
+    data = request.get_json()
+    email = data['email']
+    if email not in USERS:
+        return jsonify({'status': 'error', 'message': 'Не найден'})
+    if USERS[email]['password'] != data['password']:
+        return jsonify({'status': 'error', 'message': 'Неверный пароль'})
+    return jsonify({'status': 'ok', 'user': {'name': USERS[email]['name'], 'email': email}})
+
+@app.route('/confirm', methods=['POST'])
+def confirm():
+    data = request.get_json()
+    email = data['email']
+    if email not in PENDING:
+        return jsonify({'status': 'error', 'message': 'Сначала зарегистрируйтесь'})
+    if PENDING[email]['code'] != data['code']:
+        return jsonify({'status': 'error', 'message': 'Неверный код'})
+    user = PENDING.pop(email)
+    USERS[email] = user
+    return jsonify({'status': 'ok', 'user': {'name': user['name'], 'email': email}})
+
+@app.route('/cart/add', methods=['POST'])
+def add_to_cart():
+    item = request.get_json()
+    cart = session.get('cart', [])
+    ex = next((i for i in cart if i['id'] == item['id']), None)
+    if ex: ex['quantity'] += 1
+    else:
+        item['quantity'] = 1
+        cart.append(item)
+    session['cart'] = cart
+    return jsonify({'status': 'ok'})
+
+@app.route('/cart')
+def get_cart():
+    return jsonify(session.get('cart', []))
+
+@app.route('/cart/count')
+def cart_count():
+    return jsonify({'count': sum(i['quantity'] for i in session.get('cart', []))})
+
+@app.route('/cart/remove/<int:item_id>', methods=['POST'])
+def remove_from_cart(item_id):
+    session['cart'] = [i for i in session.get('cart', []) if i['id'] != item_id]
+    return jsonify({'status': 'ok'})
+
+@app.route('/cart/clear', methods=['POST'])
+def clear_cart():
+    session['cart'] = []
+    return jsonify({'status': 'ok'})
+
+@app.route('/products/<category>')
+def get_products(category):
+    return jsonify(PRODUCTS.get(category, []))
+
+@app.route('/')
+def index():
+    return render_template_string(HTML_TEMPLATE)
+
+if __name__ == '__main__':
+    app.run(debug=True)
